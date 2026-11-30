@@ -1,0 +1,193 @@
+# Scalar OpenAPI 3.1 交互式参考基准站
+
+# 00. Scalar (@scalar/api-reference 1.85.0) 基准总览
+
+本子站由独立仓库 [`page2401/scalar`](https://github.com/page2401/scalar) 构建，基于统一 **OpenAPI 3.1.0 规范（`openapi.yaml`）+ 母版派生的六篇 Markdown 描述章节（`docs/*.md`）** 编译输出，在 `https://page.2401.xyz/scalar/` 同源提供 **100% 零外部 CDN（`strictZeroCdn: true`）** 实测参照。
+
+- **核心锁定依赖**：`@scalar/api-reference@1.85.0` · `vue@3.5` · `katex@0.19.1` · `mermaid@12.3.0`
+- **架构流派定位**：**新一代交互式 OpenAPI 标杆** —— Vue 3 组合式内核 + 内置 `@scalar/api-client` 在线 HTTP 调试沙盒 + `@scalar/snippetz` 25+ 语言请求代码实时生成 + `⌘K` Fuse.js 模态检索 + 构建期直出 `llms.txt`。
+
+| 基准章节（对应 OpenAPI Tag 锚点） | 实测核心看点 |
+| :--- | :--- |
+| [01. 专属标注与元数据](#tag/01-annotations) | OpenAPI `description` 内嵌 Markdown 引用块 vs `x-scalar-*` 扩展契约标记 |
+| [02. 流程图与时序图](#tag/02-diagrams) | OpenAPI 描述段落内嵌 ```mermaid 架构图与时序图（挂载本地 `mermaid@12.3.0` 渐进渲染） |
+| [03. 数学公式排版](#tag/03-math) | 接口速率限制与高斯积分收敛误差公式（挂载本地 `katex@0.19.1` 自动扫描渲染） |
+| [04. 目录结构与路由取舍](#tag/04-directory) | 以 `openapi.yaml` 的 `tags` / `paths` 自动生成三栏导航树 (`#tag/<slug>`) 替代传统物理文件夹路由 |
+| [05. 高阶代码块与语法高亮](#tag/05-code-blocks) | `@scalar/snippetz` 自动生成多语言 SDK 调用片段 vs `x-codeSamples` |
+
+---
+
+# 01. 专属标注与元数据（OpenAPI `info` / `tags` 契约模型）
+
+不同于传统 Markdown SSG 在每篇文件顶部书写自由格式的 YAML Frontmatter，**Scalar (@scalar/api-reference 1.85.0) 的元数据受控于严格的 OpenAPI 3.1 Schema**：站点标题、语义版本号（`version: 1.0.0`）、许可证、服务端地址（`servers`）与权限方案（`securitySchemes`）全部在根级 `openapi.yaml` 中强类型声明。
+
+## 1. 提示框方言表达（OpenAPI Markdown `description`）
+
+OpenAPI 3.1 规范规定 `description` 字段采用 CommonMark 语法。Scalar 内置增强型 GFM 解析器，支持标准引用块告警语义与内联 HTML 容器：
+
+> **NOTE · 接口幂等性说明**：`GET /v1/sites` 与 `GET /v1/benchmarks/search` 均为纯只读无副作用端点，客户端可安全开启边缘缓存。
+
+> **TIP · 零外链字体建议**：调用 `createApiReference` 时显式声明 `withDefaultFonts: false` 与 `telemetry: false`，即可彻底阻断默认字体与遥测外链请求。
+
+> **WARNING · 破坏性字段变更预警**：当响应体 `oneOf` 鉴别器 `mode` 为 `"spa"` 时，`coldBuildMs` 恒为极小静态拷贝耗时，切勿与全量编译型 SSG 直接横向混排。
+
+## 2. 折叠详情块（原生 HTML `<details>` 兼容性）
+
+<details>
+<summary>点击展开：查看 OpenAPI 3.1 相比传统 Markdown Frontmatter 的治理优势</summary>
+
+1. **前后端单源契约（Single Source of Truth）**：同一份 `openapi.yaml` 既能渲染三栏交互文档，又能生成客户端 TypeScript/Python SDK 与 Mock 服务；
+2. **字段级强校验**：每个请求参数与响应字段均具备 `type`、`format`、`enum`、`minimum` 等 JSON Schema 2020-12 约束。
+
+</details>
+
+## 3. 母版原始 GFM Alert 直通测试
+
+> [!NOTE]
+> 这是一段未做改写的标准 GitHub `> [!NOTE]` 引用块，用于对比 OpenAPI 内嵌 Markdown 渲染器与原生 GFM 的解析边界。
+
+---
+
+# 02. 流程图与时序图（OpenAPI 契约编译流水线）
+
+OpenAPI 渲染引擎原生聚焦数据模型树，不内置重型客户端绘图运行时；本子站在宿主壳层按需挂载本地 `vendor/mermaid.min.js`（`mermaid@12.3.0`），在 Scalar Vue 3 完成 DOM 挂载后自动将 `language-mermaid` 代码块升级为可随亮暗主题联动的矢量 `<svg>`：
+
+## 1. OpenAPI 单源派生双引擎拓扑图（Flowchart）
+
+```mermaid
+flowchart LR
+    Spec["openapi.yaml + docs/*.md"] --> Builder["scripts/build.mjs"]
+    Builder --> Json["dist/openapi.json"]
+    Json --> ScalarUI["Scalar v1.85 (Vue 3 + API Client)"]
+    Json --> RedocUI["Redoc v3.2 (React + Three-Panel Schema)"]
+```
+
+## 2. 接口调试与多方言转换调用时序（Sequence Diagram）
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Dev as 开发者 / AI Agent
+    participant UI as Scalar Try-it Client
+    participant API as POST /v1/convert
+    Dev->>UI: 选择源方言 gfm 与目标方言 markdoc
+    UI->>API: 发送 JSON 请求体 (sourceDialect, targetDialect, markdown)
+    API-->>UI: 返回 200 OK (output + rulesApplied + diffStats)
+```
+
+## 3. 子站零外链门禁状态机（State Diagram）
+
+```mermaid
+stateDiagram-v2
+    [*] --> Bundled: 合并 openapi.yaml 与章节 Markdown
+    Bundled --> Audited: 扫描清零 Google Fonts / 遥测外链
+    Audited --> Verified: Playwright strictZeroCdn 校验通过
+    Verified --> [*]
+```
+
+---
+
+# 03. 数学公式排版（令牌桶限流与高斯积分模型）
+
+在量化金融、机器学习推理与科学计算 API 文档中，接口说明常需精确表达数学模型。本子站集成同源 `vendor/katex/`（`katex@0.19.1` + 本地 `.woff2` 字体），零外部请求支持行内公式与多行推导。
+
+## 1. 行内公式与中英文混排基线
+
+设接口令牌桶容量为 $B$，恒定补充速率为 $r\,\text{tokens/s}$，则在时间窗口 $\Delta t$ 内允许的最大突发请求数满足 $N(\Delta t) \le B + r \cdot \Delta t$，且字面量价格符号如 \$0.02 / 1K tokens 不会被误解析。
+
+## 2. 高斯积分与黎曼中点收敛阶（`aligned`）
+
+$$
+\begin{aligned}
+I &= \int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi} \approx 1.7724538509 \\
+E_N &= \left| \sum_{k=0}^{N-1} e^{-x_k^2}\,\Delta x - \sqrt{\pi} \right| = \mathcal{O}\!\left(\Delta x^2\right)
+\end{aligned}
+$$
+
+## 3. 状态转移矩阵（`bmatrix`）与分段退避策略（`cases`）
+
+$$
+\mathbf{T} = \begin{bmatrix}
+1 - \alpha & \alpha \\
+\beta & 1 - \beta
+\end{bmatrix}, \qquad
+\tau(k) = \begin{cases}
+\tau_0 \cdot 2^k, & 0 \le k < 5 \\
+\tau_{\max}, & k \ge 5
+\end{cases}
+$$
+
+---
+
+# 04. 目录结构与路由取舍（Schema 契约树 vs 物理文件夹树）
+
+与 VitePress、Starlight 或 Hugo 扫描物理 `.md` 文件夹生成 URL 截然不同，**OpenAPI 文档引擎的侧边栏完全由数据契约（`openapi.yaml`）驱动**：
+
+1. **导航树生成机制**：Scalar 解析 `openapi.yaml` 中的 `tags` 与 `x-tagGroups`，自动在左栏构建可折叠的章节导览与 `GET` / `POST` 彩色方法徽章树，并通过 `#tag/<slug>` Hash 锚点实现零刷新定位。
+2. **源码模块化方案**：虽然最终交付给浏览器的是合并后的 `openapi.json`，但工程源码仓库依然将长篇文字拆分为 `docs/01-annotations.md` 至 `docs/05-code-blocks.md`（含 `docs/04-directory/nested/` 子模块文档），在 `scripts/build.mjs` 构建阶段无损注入对应 Tag 的 `description`，兼顾 Git 协作可读性与单文件 Schema 完整性。
+3. **静态部署约束**：产物根目录统一生成 `.nojekyll`（`nojekyll`）标记并锁定 `strictZeroCdn: true`，无论挂载在根域名还是 `/scalar/` 二级子路径均可零配置运行。
+
+---
+
+# 嵌套子页 A：Tag Slug 锚点与永久链接稳定性
+
+在 OpenAPI 驱动的文档站中，章节 URL 形如 `/scalar/#tag/04-directory`，其顺序完全由 `openapi.yaml` 中 `tags` 数组的声明次序决定，调整顺序无需重命名任何物理路径，外部深链永久有效。
+
+---
+
+# 嵌套子页 B：`x-tagGroups` 多级侧边栏分组机制
+
+通过在根级 `openapi.yaml` 声明 `x-tagGroups`，可将纯概念导览章节与具体的微服务 REST 端点分层编排在同一左栏树中，避免上百个接口平铺导致的导航失控。
+
+---
+
+# 05. 高阶代码块与语法高亮（`x-codeSamples` 与自动请求生成）
+
+在接口参考文档领域，代码块不仅是静态文本，更直接与端点参数模型联动。**Scalar 的核心杀手锏是内置 `@scalar/snippetz` + `@scalar/api-client`**：在下方任意 REST 接口右侧面板中，无需手写示例代码即可实时切换 Shell (`curl` / `wget`)、Node.js (`fetch` / `undici`)、Python (`requests` / `httpx`)、Go、Rust、Ruby 等 25+ 种语言的真实调用代码，并支持点击 **Test Request** 打开离线交互调试器！
+
+## 1. 路由解析工具函数（`scripts/resolve-route.ts`）
+
+```ts
+export interface RouteContext {
+  basePath: string
+  slug: string
+  cleanUrls: boolean
+}
+
+export function resolveRoute(ctx: RouteContext): string {
+  const prefix = ctx.basePath.endsWith('/') ? ctx.basePath : `${ctx.basePath}/`
+  const normalized = ctx.slug.replace(/^\/+|\/+$/g, '')
+  if (!normalized || normalized === 'index') return prefix
+  return ctx.cleanUrls ? `${prefix}${normalized}/` : `${prefix}#tag/${normalized}`
+}
+
+export const formatDocRoute = resolveRoute
+```
+
+## 2. 零外链基准配置（`benchmark.config.json`）
+
+```json
+{
+  "id": "scalar",
+  "routeStyle": "openapi-hash-tag",
+  "strictZeroCdn": true,
+  "nojekyll": true,
+  "markdown": {
+    "mathEngine": "katex",
+    "diagramEngine": "mermaid",
+    "openapiVersion": "3.1.0"
+  }
+}
+```
+
+## 3. 路径穿越守卫补丁（Diff Highlighting）
+
+```diff
+ export function mountSubsite(baseDir: string, subPath: string): string | null {
+-  const cleanRel = decodeURIComponent(subPath).replace(/\.\./g, '')
+-  return `${baseDir}/${cleanRel}`
++  const resolvedBase = path.resolve(baseDir)
++  const target = path.resolve(resolvedBase, decodeURIComponent(subPath).replace(/^\/+/, ''))
++  return target.startsWith(`${resolvedBase}${path.sep}`) ? target : null
+ }
+```

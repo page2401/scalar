@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scalar v1.85.0 OpenAPI 3.1 交互式参考基准子站</title>
+  <link rel="stylesheet" href="./vendor/scalar/style.css" />
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --scalar-font: system-ui, -apple-system, "Noto Sans SC", "PingFang SC", sans-serif;
+      --scalar-font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    body { margin: 0; padding: 0; }
+    .mermaid-box { margin: 1rem 0; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div id="scalar-app"></div>
+  <script src="./vendor/katex/katex.min.js"></script>
+  <script src="./vendor/katex/auto-render.min.js"></script>
+  <script src="./vendor/mermaid.min.js"></script>
+  <script type="module">
+    import { createApiReference } from './vendor/scalar/standalone.esm.js';
+
+    const spec = await (await fetch('./openapi.json')).json();
+    const mountEl = document.getElementById('scalar-app');
+
+    if (window.mermaid) {
+      window.mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose' });
+    }
+
+    const app = createApiReference(mountEl, {
+      content: spec,
+      withDefaultFonts: false,
+      telemetry: false,
+      agent: { disabled: true },
+      defaultOpenAllTags: true,
+      expandAllModelSections: false,
+      hideDownloadButton: false,
+    });
+
+    let enhancing = false;
+    async function enhanceMathAndDiagrams() {
+      if (enhancing) return;
+      enhancing = true;
+      try {
+        if (window.renderMathInElement) {
+          window.renderMathInElement(mountEl, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false }
+            ],
+            throwOnError: false
+          });
+        }
+        if (window.mermaid) {
+          const blocks = mountEl.querySelectorAll('code.language-mermaid, pre > code.mermaid');
+          let idx = 0;
+          for (const codeEl of blocks) {
+            const pre = codeEl.closest('pre') || codeEl;
+            if (pre.dataset.mermaidDone === '1') continue;
+            const graph = (codeEl.textContent || '').trim();
+            if (!graph) continue;
+            pre.dataset.mermaidDone = '1';
+            const id = 'scalar-mmd-' + Date.now() + '-' + (idx++);
+            const { svg } = await window.mermaid.render(id, graph);
+            const wrap = document.createElement('div');
+            wrap.className = 'mermaid-box';
+            wrap.innerHTML = svg;
+            pre.replaceWith(wrap);
+          }
+        }
+      } catch (e) {
+        console.warn('[scalar-enhance]', e);
+      } finally {
+        enhancing = false;
+      }
+    }
+
+    let timer = 0;
+    const obs = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(enhanceMathAndDiagrams, 140);
+    });
+    obs.observe(mountEl, { childList: true, subtree: true });
+    setTimeout(enhanceMathAndDiagrams, 300);
+
+    window.addEventListener('message', (ev) => {
+      if (ev.data && (ev.data.type === 'set-theme' || ev.data.type === 'theme')) {
+        const isDark = (ev.data.theme || ev.data.value) === 'dark';
+        document.body.classList.toggle('dark-mode', isDark);
+        document.body.classList.toggle('light-mode', !isDark);
+        if (app && typeof app.updateConfiguration === 'function') {
+          app.updateConfiguration({ darkMode: isDark });
+        }
+      }
+    });
+  </script>
+</body>
+</html>
