@@ -1,0 +1,245 @@
+openapi: 3.1.0
+info:
+  title: "Scalar OpenAPI 3.1 交互式参考基准站"
+  version: "1.0.0"
+  summary: "page.2401.xyz/scalar/ · OpenAPI 3.1 + 6 章同源 Markdown + strictZeroCdn 实测"
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  description: ""
+servers:
+  - url: https://page.2401.xyz/api
+    description: SSG Benchmark Observatory Production API
+tags:
+  - name: 01-annotations
+    x-displayName: "01. 专属标注与元数据"
+    description: ""
+  - name: 02-diagrams
+    x-displayName: "02. 流程图与时序图 (Mermaid)"
+    description: ""
+  - name: 03-math
+    x-displayName: "03. 数学公式排版 (LaTeX)"
+    description: ""
+  - name: 04-directory
+    x-displayName: "04. 目录结构与路由取舍"
+    description: ""
+  - name: 05-code-blocks
+    x-displayName: "05. 高阶代码块与语法高亮"
+    description: ""
+  - name: sites-telemetry
+    x-displayName: "REST 契约：站点与五维遥测 API"
+    description: "演示 OpenAPI 3.1 嵌套 JSON Schema、`oneOf` + `discriminator` 多态联合类型以及多语言 `x-codeSamples` 代码示例面板。"
+  - name: dialect-converter
+    x-displayName: "REST 契约：10×10 跨方言 AST 转换 API"
+    description: "演示 POST 请求体约束、枚举校验与结构化转换统计响应。"
+x-tagGroups:
+  - name: "一、同源基准章节导览 (Markdown in OpenAPI)"
+    tags:
+      - 01-annotations
+      - 02-diagrams
+      - 03-math
+      - 04-directory
+      - 05-code-blocks
+  - name: "二、OpenAPI 3.1 接口契约与多态模型实测"
+    tags:
+      - sites-telemetry
+      - dialect-converter
+paths:
+  /v1/sites:
+    get:
+      tags:
+        - sites-telemetry
+      operationId: listBenchmarkSites
+      summary: "查询全部已收录静态网站生成器与实测遥测摘要"
+      description: "按技术生态、挂载状态与离线中文检索能力过滤站点列表，遵守 `strictZeroCdn` 零外链规范。"
+      parameters:
+        - name: ecosystem
+          in: query
+          description: "按底层技术栈派系过滤"
+          schema:
+            type: string
+            enum: [vue, react-astro, native, runtime, python-classic, hetero-adoc]
+        - name: mounted
+          in: query
+          description: "仅返回已挂载实测子站（true）或商业云 SaaS 对照图鉴（false）"
+          schema:
+            type: boolean
+            default: true
+      responses:
+        "200":
+          description: "成功返回站点元数据与五维基准摘要数组"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, items]
+                properties:
+                  total:
+                    type: integer
+                    example: 46
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SiteSummary"
+      x-codeSamples:
+        - lang: "Node.js"
+          label: "Node.js (fetch)"
+          source: |
+            const res = await fetch('https://page.2401.xyz/api/v1/sites?mounted=true');
+            const { total, items } = await res.json();
+            console.log(`Loaded ${total} SSG benchmark entries`, items[0]?.id);
+        - lang: "Deno"
+          label: "Deno 2"
+          source: |
+            const data = await (await fetch('https://page.2401.xyz/api/v1/sites?ecosystem=native')).json();
+            console.table(data.items);
+        - lang: "Python"
+          label: "Python (httpx)"
+          source: |
+            import httpx
+            r = httpx.get("https://page.2401.xyz/api/v1/sites", params={"mounted": True})
+            print(r.json()["total"])
+        - lang: "Ruby"
+          label: "Ruby (Net::HTTP)"
+          source: |
+            require 'net/http'
+            require 'json'
+            uri = URI('https://page.2401.xyz/api/v1/sites?mounted=true')
+            puts JSON.parse(Net::HTTP.get(uri))['total']
+  /v1/sites/{siteId}:
+    get:
+      tags:
+        - sites-telemetry
+      operationId: getSiteTelemetryById
+      summary: "获取单个生成器的完整依赖清单、五维跑分与 GitHub 历年提交曲线"
+      parameters:
+        - name: siteId
+          in: path
+          required: true
+          description: "站点唯一标识（如 `vitepress-v2`、`markdoc`、`scalar`、`redoc`）"
+          schema:
+            type: string
+            example: "scalar"
+      responses:
+        "200":
+          description: "站点完整档案详情（含 `oneOf` 区分编译型 SSG 与零编译运行时 SPA 遥测结构）"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSummary"
+  /v1/convert:
+    post:
+      tags:
+        - dialect-converter
+      operationId: convertMarkdownDialect
+      summary: "执行 10×10 跨框架 Markdown / Markdoc / AsciiDoc / Typst 方言 AST 互转"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DialectConvertRequest"
+      responses:
+        "200":
+          description: "返回目标方言源码、应用的 AST 转换规则清单与行级变更统计"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DialectConvertResponse"
+components:
+  schemas:
+    SiteSummary:
+      type: object
+      required: [id, name, ecosystem, mounted, strictZeroCdn]
+      properties:
+        id:
+          type: string
+          example: "scalar"
+        name:
+          type: string
+          example: "Scalar"
+        ecosystem:
+          type: string
+          enum: [vue, react-astro, native, runtime, python-classic, hetero-adoc]
+        mounted:
+          type: boolean
+          example: true
+        strictZeroCdn:
+          type: boolean
+          const: true
+          description: "强制零跨源 CDN 与零外部字体请求铁律"
+        benchmark:
+          oneOf:
+            - $ref: "#/components/schemas/CompiledSsgBenchmark"
+            - $ref: "#/components/schemas/RuntimeSpaBenchmark"
+          discriminator:
+            propertyName: archKind
+            mapping:
+              compiled: "#/components/schemas/CompiledSsgBenchmark"
+              runtime-spa: "#/components/schemas/RuntimeSpaBenchmark"
+    CompiledSsgBenchmark:
+      type: object
+      required: [archKind, coldBuildMs, totalBytes, jsGzipBytes, htmlToMdRatio]
+      properties:
+        archKind:
+          type: string
+          const: compiled
+        coldBuildMs:
+          type: integer
+          minimum: 1
+          example: 420
+        totalBytes:
+          type: integer
+          example: 1450000
+        jsGzipBytes:
+          type: integer
+          example: 285000
+        htmlToMdRatio:
+          type: number
+          example: 3.72
+        cjkPhraseRecall:
+          type: string
+          enum: [full, partial, none]
+    RuntimeSpaBenchmark:
+      type: object
+      required: [archKind, proseReadyMs, warmNavMs]
+      properties:
+        archKind:
+          type: string
+          const: runtime-spa
+        proseReadyMs:
+          type: number
+          example: 342.5
+        warmNavMs:
+          type: number
+          example: 48.0
+    DialectConvertRequest:
+      type: object
+      required: [sourceDialect, targetDialect, content]
+      properties:
+        sourceDialect:
+          type: string
+          enum: [gfm, vitepress, starlight, docusaurus, markdoc, mkdocs, documenter-jl, nuxt-mdc, asciidoc, typst]
+          example: gfm
+        targetDialect:
+          type: string
+          enum: [gfm, vitepress, starlight, docusaurus, markdoc, mkdocs, documenter-jl, nuxt-mdc, asciidoc, typst]
+          example: markdoc
+        content:
+          type: string
+          example: "> [!WARNING]\n> 严禁引入外部 Google Fonts。"
+    DialectConvertResponse:
+      type: object
+      required: [output, ext, rulesApplied]
+      properties:
+        output:
+          type: string
+          example: '{% callout type="warning" %}\n严禁引入外部 Google Fonts。\n{% /callout %}'
+        ext:
+          type: string
+          example: ".md"
+        rulesApplied:
+          type: array
+          items:
+            type: string
+          example: ["callout:gfm->markdoc"]

@@ -1,0 +1,16 @@
+{
+  "name": "@page2401/scalar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SSG & OpenAPI Benchmark Submodule — Scalar @scalar/api-reference v1.85.0 Modern OpenAPI 3.1 Reference & Client",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@scalar/api-reference": "1.85.0",
+    "js-yaml": "4.1.0",
+    "katex": "0.19.1",
+    "mermaid": "12.3.0"
+  }
+}
